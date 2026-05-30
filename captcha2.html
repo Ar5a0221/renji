@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人机验证</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #f0ede8;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1a1a1a;
+}
+
+.shell {
+  background: #fff;
+  border: 1px solid #d8d3cc;
+  border-radius: 4px;
+  width: 480px;
+  max-width: 96vw;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e8e3dc;
+}
+
+.topbar-left {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #888;
+  text-transform: uppercase;
+}
+
+.topbar-right {
+  font-size: 11px;
+  color: #888;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-track {
+  display: flex;
+  gap: 3px;
+  padding: 12px 18px;
+  background: #faf9f7;
+  border-bottom: 1px solid #e8e3dc;
+}
+
+.step-dot {
+  height: 3px;
+  flex: 1;
+  background: #ddd;
+  border-radius: 2px;
+  transition: background 0.3s;
+}
+.step-dot.done { background: #1a1a1a; }
+.step-dot.active { background: #555; }
+
+.question-area {
+  padding: 24px 18px 18px;
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+}
+
+.q-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #aaa;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.q-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #111;
+  margin-bottom: 4px;
+}
+
+.q-sub {
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 18px;
+}
+
+.canvas-wrap {
+  position: relative;
+  width: 100%;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background: #fafafa;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Grid selection */
+.img-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.img-grid.g3 { grid-template-columns: repeat(3, 1fr); }
+
+.grid-cell {
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.12s;
+  background: #f0ede8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.grid-cell canvas {
+  width: 100%;
+  height: 100%;
+  border: none;
+  cursor: pointer;
+}
+
+.grid-cell.selected { border-color: #1a1a1a; }
+.grid-cell.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 4px; right: 5px;
+  font-size: 12px;
+  color: #fff;
+  background: #1a1a1a;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Odd-one-out, rotation, etc use the same grid */
+
+.bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-top: 1px solid #e8e3dc;
+  background: #faf9f7;
+}
+
+.err-msg {
+  font-size: 12px;
+  color: #c0392b;
+}
+
+.btn-row { display: flex; gap: 8px; }
+
+.btn {
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  background: #fff;
+  color: #333;
+  font-size: 13px;
+  padding: 8px 18px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.btn:hover { background: #f5f5f5; border-color: #aaa; }
+.btn.primary {
+  background: #1a1a1a;
+  color: #fff;
+  border-color: #1a1a1a;
+}
+.btn.primary:hover { background: #333; }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Slider */
+.slider-outer {
+  width: 100%;
+  padding: 12px 0;
+}
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 3px;
+  background: #ddd;
+  border-radius: 2px;
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #1a1a1a;
+  cursor: grab;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px #1a1a1a;
+}
+input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; }
+
+.shadow-preview {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin-top: 6px;
+}
+
+/* Overlay result */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(240,237,232,0.92);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s;
+}
+.overlay.show { opacity: 1; pointer-events: all; }
+
+.result-card {
+  background: #fff;
+  border: 1px solid #d8d3cc;
+  border-radius: 4px;
+  padding: 40px 36px;
+  text-align: center;
+  width: 320px;
+}
+.result-big { font-size: 40px; margin-bottom: 12px; }
+.result-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.result-sub { font-size: 13px; color: #888; margin-bottom: 24px; }
+.score-row { font-size: 28px; font-weight: 700; margin: 14px 0; }
+.score-row span { color: #aaa; font-size: 16px; font-weight: 400; }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <div class="topbar">
+    <div class="topbar-left">人机验证</div>
+    <div class="topbar-right" id="timer-display">05:00</div>
+  </div>
+  <div class="step-track" id="step-track"></div>
+  <div class="question-area" id="q-area"></div>
+  <div class="bottom-bar">
+    <div class="err-msg" id="err-msg"></div>
+    <div class="btn-row">
+      <button class="btn" id="skip-btn" onclick="skipQ()">跳过</button>
+      <button class="btn primary" id="next-btn" onclick="confirmStep()">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result-card">
+    <div class="result-big" id="r-icon"></div>
+    <div class="result-title" id="r-title"></div>
+    <div class="score-row" id="r-score"></div>
+    <div class="result-sub" id="r-sub"></div>
+    <button class="btn primary" onclick="restart()" style="width:100%">重新验证</button>
+  </div>
+</div>
+
+<script>
+// ─── 工具 ─────────────────────────────────────────────
+function rnd(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function shuffle(a){ let arr=[...a]; for(let i=arr.length-1;i>0;i--){ let j=rnd(0,i);[arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function hex2rgb(h){ let r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16); return [r,g,b]; }
+
+// ─── 题目生成器 ───────────────────────────────────────
+
+// Q TYPE 1: 点击最亮的格子
+function makeQuestion_brightest(){
+  const N=9;
+  let baseL = rnd(30,55);
+  let cols=[], correctIdx=rnd(0,N-1);
+  for(let i=0;i<N;i++){
+    let l = i===correctIdx ? baseL+rnd(30,45) : rnd(15, baseL-5);
+    let h=rnd(0,360), s=rnd(10,40);
+    cols.push(`hsl(${h},${s}%,${l}%)`);
+  }
+  return {
+    type:'grid_single',
+    title:'点击最亮的色块',
+    sub:'只选一个',
+    cells: cols.map(c=>({fill:c})),
+    correct: correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle=data.fill;
+      ctx.fillRect(0,0,w,h);
+    }
+  };
+}
+
+// Q TYPE 2: 点击与目标颜色最接近的格子
+function makeQuestion_matchColor(){
+  const N=9;
+  let targetH=rnd(0,360), targetS=rnd(40,80), targetL=rnd(35,65);
+  let correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    if(i===correctIdx){
+      cells.push({h:targetH, s:targetS, l:targetL});
+    } else {
+      let dH=rnd(40,160)*( Math.random()>0.5?1:-1 );
+      cells.push({h:(targetH+dH+360)%360, s:rnd(20,90), l:rnd(20,80)});
+    }
+  }
+  return {
+    type:'grid_single',
+    title:'点击与左侧目标颜色最接近的格子',
+    sub:'色相、饱和度、亮度综合判断',
+    targetColor: `hsl(${targetH},${targetS}%,${targetL}%)`,
+    cells,
+    correct: correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle=`hsl(${data.h},${data.s}%,${data.l}%)`;
+      ctx.fillRect(0,0,w,h);
+    },
+    hasTarget: true
+  };
+}
+
+// Q TYPE 3: 找出形状不同的（奇异项）
+function makeQuestion_oddShape(){
+  const N=9, correctIdx=rnd(0,N-1);
+  const shapes=['circle','square','triangle','pentagon','star','cross','diamond','hexagon'];
+  const mainShape=shapes[rnd(0,shapes.length-1)];
+  let oddShape;
+  do { oddShape=shapes[rnd(0,shapes.length-1)]; } while(oddShape===mainShape);
+  let cells=[];
+  for(let i=0;i<N;i++) cells.push({shape: i===correctIdx ? oddShape : mainShape});
+  return {
+    type:'grid_single',
+    title:'找出形状不同的那个',
+    sub:'只有一个是异类',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#1a1a1a';
+      drawShape(ctx,w/2,h/2,Math.min(w,h)*0.34,data.shape);
+    }
+  };
+}
+
+function drawShape(ctx,cx,cy,r,shape){
+  ctx.beginPath();
+  if(shape==='circle'){ ctx.arc(cx,cy,r,0,Math.PI*2); }
+  else if(shape==='square'){ ctx.rect(cx-r,cy-r,r*2,r*2); }
+  else if(shape==='triangle'){ ngon(ctx,cx,cy,r,3,-Math.PI/2); }
+  else if(shape==='pentagon'){ ngon(ctx,cx,cy,r,5,-Math.PI/2); }
+  else if(shape==='hexagon'){ ngon(ctx,cx,cy,r,6,0); }
+  else if(shape==='diamond'){ ngon(ctx,cx,cy,r,4,0); }
+  else if(shape==='star'){ star(ctx,cx,cy,r,r*0.42,5,-Math.PI/2); }
+  else if(shape==='cross'){
+    let t=r*0.3;
+    ctx.rect(cx-r,cy-t,r*2,t*2);
+    ctx.rect(cx-t,cy-r,t*2,r*2);
+  }
+  ctx.fill();
+}
+
+function ngon(ctx,cx,cy,r,n,off){
+  for(let i=0;i<n;i++){
+    let a=off+i*(Math.PI*2/n);
+    i===0?ctx.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a)):ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));
+  }
+  ctx.closePath();
+}
+
+function star(ctx,cx,cy,R,r,n,off){
+  for(let i=0;i<n*2;i++){
+    let a=off+i*(Math.PI/n), rad=i%2===0?R:r;
+    i===0?ctx.moveTo(cx+rad*Math.cos(a),cy+rad*Math.sin(a)):ctx.lineTo(cx+rad*Math.cos(a),cy+rad*Math.sin(a));
+  }
+  ctx.closePath();
+}
+
+// Q TYPE 4: 点击所有圆形（多选）
+function makeQuestion_selectShape(){
+  const N=9;
+  const target = ['circle','triangle','square','hexagon'][rnd(0,3)];
+  const nameMap={circle:'圆形',triangle:'三角形',square:'正方形',hexagon:'六边形'};
+  const others=['circle','triangle','square','hexagon','pentagon','star','diamond'].filter(s=>s!==target);
+  let cells=[], correctIdxs=[];
+  // 确保至少2个、最多5个目标
+  let targetCount=rnd(2,5);
+  let positions=shuffle([...Array(N).keys()]);
+  for(let i=0;i<N;i++) cells.push({shape:others[rnd(0,others.length-1)], isTarget:false});
+  for(let i=0;i<targetCount;i++){
+    cells[positions[i]].shape=target;
+    cells[positions[i]].isTarget=true;
+    correctIdxs.push(positions[i]);
+  }
+  return {
+    type:'grid_multi',
+    title:`点击所有的${nameMap[target]}`,
+    sub:`选出全部 ${targetCount} 个，不多不少`,
+    cells, correctIdxs,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#1a1a1a';
+      drawShape(ctx,w/2,h/2,Math.min(w,h)*0.33,data.shape);
+    }
+  };
+}
+
+// Q TYPE 5: 找旋转角度最接近90°的图形
+function makeQuestion_rotation(){
+  const N=9, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    let angle;
+    if(i===correctIdx) angle = rnd(82,98); // ~90°
+    else {
+      do { angle=rnd(0,360); } while(Math.abs(angle-90)<20 || Math.abs(angle-270)<20);
+    }
+    cells.push({angle});
+  }
+  return {
+    type:'grid_single',
+    title:'找出指针最接近 90°（朝右）的表盘',
+    sub:'直觉感知，不要计算',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      let cx=w/2,cy=h/2,r=Math.min(w,h)*0.38;
+      ctx.strokeStyle='#ccc'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+      ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=2.5;
+      let a=(data.angle-90)*Math.PI/180;
+      ctx.beginPath(); ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+r*0.78*Math.cos(a),cy+r*0.78*Math.sin(a)); ctx.stroke();
+      ctx.fillStyle='#1a1a1a';
+      ctx.beginPath(); ctx.arc(cx,cy,3,0,Math.PI*2); ctx.fill();
+    }
+  };
+}
+
+// Q TYPE 6: 哪条线段最长（视觉误导）
+function makeQuestion_longestLine(){
+  const N=6;
+  let lengths=[], correctIdx=rnd(0,N-1);
+  for(let i=0;i<N;i++){
+    lengths.push(i===correctIdx ? rnd(70,90) : rnd(30,62));
+  }
+  // 视觉干扰：加箭头/背景干扰
+  let angles=Array.from({length:N},()=>rnd(-30,30));
+  return {
+    type:'grid_single',
+    title:'点击视觉上最长的线段',
+    sub:'注意：周围的箭头是干扰',
+    cells: lengths.map((l,i)=>({l,a:angles[i]})),
+    correct: correctIdx,
+    gridCols: 3,
+    drawCell:(ctx,w,h,data)=>{
+      let cx=w/2,cy=h/2;
+      let rad=data.a*Math.PI/180;
+      let hl=data.l/2;
+      let x1=cx-hl*Math.cos(rad), y1=cy-hl*Math.sin(rad);
+      let x2=cx+hl*Math.cos(rad), y2=cy+hl*Math.sin(rad);
+      // 干扰线
+      ctx.strokeStyle='#ccc'; ctx.lineWidth=1;
+      for(let k=0;k<3;k++){
+        let ar=rnd(0,360)*Math.PI/180, len=rnd(8,18);
+        let sx=rnd(10,w-10),sy=rnd(10,h-10);
+        ctx.beginPath(); ctx.moveTo(sx,sy);
+        ctx.lineTo(sx+len*Math.cos(ar),sy+len*Math.sin(ar)); ctx.stroke();
+      }
+      // 主线
+      ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      // 箭头头
+      let headLen=7, headAng=0.4;
+      ctx.beginPath();
+      ctx.moveTo(x2,y2);
+      ctx.lineTo(x2-headLen*Math.cos(rad-headAng),y2-headLen*Math.sin(rad-headAng));
+      ctx.moveTo(x2,y2);
+      ctx.lineTo(x2-headLen*Math.cos(rad+headAng),y2-headLen*Math.sin(rad+headAng));
+      ctx.stroke();
+    }
+  };
+}
+
+// Q TYPE 7: 找出对称轴最少的图形
+function makeQuestion_symmetry(){
+  const N=6;
+  // 对称轴数：circle=inf, hexagon=6, square=4, triangle=3, rectangle=2, arrow=1, scalene=0
+  const shapeData=[
+    {shape:'hexagon', sym:6},
+    {shape:'square', sym:4},
+    {shape:'pentagon', sym:3}, // 三角近似
+    {shape:'diamond', sym:2},
+    {shape:'asymArrow', sym:1},
+    {shape:'scalene', sym:0},
+  ];
+  let shuffled=shuffle(shapeData);
+  let chosen=shuffled.slice(0,N);
+  // correct = 对称轴最少
+  let minSym=Math.min(...chosen.map(c=>c.sym));
+  let correctIdx=chosen.findIndex(c=>c.sym===minSym);
+  return {
+    type:'grid_single',
+    title:'找出对称轴最少的图形',
+    sub:'靠感知，不要数',
+    cells:chosen, correct:correctIdx, gridCols:3,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#1a1a1a';
+      let cx=w/2,cy=h/2,r=Math.min(w,h)*0.33;
+      if(data.shape==='asymArrow'){
+        ctx.beginPath();
+        ctx.moveTo(cx-r*0.7,cy+r*0.25);
+        ctx.lineTo(cx,cy+r*0.25);
+        ctx.lineTo(cx,cy+r*0.6);
+        ctx.lineTo(cx+r*0.7,cy);
+        ctx.lineTo(cx,cy-r*0.6);
+        ctx.lineTo(cx,cy-r*0.25);
+        ctx.lineTo(cx-r*0.7,cy-r*0.25);
+        ctx.closePath(); ctx.fill();
+      } else if(data.shape==='scalene'){
+        ctx.beginPath();
+        ctx.moveTo(cx-r*0.8,cy+r*0.7);
+        ctx.lineTo(cx+r*0.55,cy+r*0.7);
+        ctx.lineTo(cx-r*0.15,cy-r*0.7);
+        ctx.closePath(); ctx.fill();
+      } else {
+        drawShape(ctx,cx,cy,r,data.shape);
+      }
+    }
+  };
+}
+
+// Q TYPE 8: 拖动滑块使两个圆重叠面积精确
+function makeQuestion_overlapSlider(){
+  let targetOverlap=rnd(30,70);
+  return {
+    type:'slider_visual',
+    title:'拖动滑块，使两圆重叠面积约为左圆的 '+targetOverlap+'%',
+    sub:'凭视觉感知调整，不需要精确计算',
+    targetOverlap,
+    tolerance: 12,
+    value: 0
+  };
+}
+
+// Q TYPE 9: 找出纹理最粗糙的格子
+function makeQuestion_texture(){
+  const N=9, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    cells.push({rough: i===correctIdx ? rnd(18,28) : rnd(2,8)});
+  }
+  return {
+    type:'grid_single',
+    title:'找出纹理最粗糙的格子',
+    sub:'靠视觉直觉判断',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#f5f5f5'; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle='#bbb'; ctx.lineWidth=0.8;
+      let step=data.rough;
+      for(let x=0;x<w;x+=step){
+        for(let y=0;y<h;y+=step){
+          if(Math.random()>0.45){
+            ctx.beginPath();
+            ctx.moveTo(x+Math.random()*step, y+Math.random()*step);
+            ctx.lineTo(x+Math.random()*step, y+Math.random()*step);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+  };
+}
+
+// Q TYPE 10: 找出密度最高的点群
+function makeQuestion_density(){
+  const N=9, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    cells.push({dots: i===correctIdx ? rnd(38,55) : rnd(6,20)});
+  }
+  return {
+    type:'grid_single',
+    title:'找出点最密集的格子',
+    sub:'只选一个',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#f5f5f5'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#333';
+      for(let i=0;i<data.dots;i++){
+        ctx.beginPath();
+        ctx.arc(rnd(4,w-4),rnd(4,h-4),1.2,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  };
+}
+
+// Q TYPE 11: 选出所有内部有孔洞的图形
+function makeQuestion_holes(){
+  const N=9;
+  const holeyShapes=['O形','日形','目形','品形','回形'];
+  const solidShapes=['■','▲','◆','⬟','⬡'];
+  let cells=[], correctIdxs=[];
+  let holeCount=rnd(2,4);
+  let positions=shuffle([...Array(N).keys()]);
+  for(let i=0;i<N;i++) cells.push({isHole:false, label:solidShapes[rnd(0,solidShapes.length-1)]});
+  for(let i=0;i<holeCount;i++){
+    cells[positions[i]].isHole=true;
+    cells[positions[i]].label=holeyShapes[rnd(0,holeyShapes.length-1)];
+    correctIdxs.push(positions[i]);
+  }
+  return {
+    type:'grid_multi',
+    title:'选出所有内部含有孔洞的图形',
+    sub:`共 ${holeCount} 个，全选才算对`,
+    cells, correctIdxs,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#eee'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#1a1a1a';
+      ctx.font=`bold ${Math.min(w,h)*0.38}px serif`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(data.label, w/2, h/2);
+    }
+  };
+}
+
+// Q TYPE 12: 哪个图形面积最大（视觉扭曲）
+function makeQuestion_area(){
+  const N=6, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    let r = i===correctIdx ? rnd(30,38) : rnd(12,24);
+    // 随机形状干扰
+    let shape=['circle','square','triangle','hexagon','diamond'][rnd(0,4)];
+    cells.push({r, shape});
+  }
+  return {
+    type:'grid_single',
+    title:'找出面积最大的图形',
+    sub:'形状不同，比的是实际面积',
+    cells, correct:correctIdx, gridCols:3,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#1a1a1a';
+      drawShape(ctx,w/2,h/2,data.r,data.shape);
+    }
+  };
+}
+
+// Q TYPE 13: 拖动使阴影与原图对齐
+function makeQuestion_shadow(){
+  return {
+    type:'shadow_drag',
+    title:'拖动右侧阴影图，使其与左侧形状完全对齐',
+    sub:'对齐误差在 15px 以内即可',
+    tolerance: 15
+  };
+}
+
+// Q TYPE 14: 找出所有圆角矩形
+function makeQuestion_rounded(){
+  const N=9;
+  const rads=[0,0,0,0,8,12,16,20,24];
+  let shuffled=shuffle(rads);
+  let correctIdxs=shuffled.map((r,i)=>r>0?i:-1).filter(i=>i>=0);
+  let count=correctIdxs.length;
+  return {
+    type:'grid_multi',
+    title:'选出所有圆角矩形',
+    sub:`共 ${count} 个，全选才算对`,
+    cells: shuffled.map(r=>({rad:r})),
+    correctIdxs,
+    drawCell:(ctx,w,h,data)=>{
+      let pad=10, r=data.rad;
+      let x=pad,y=pad,bw=w-pad*2,bh=h-pad*2;
+      ctx.fillStyle='#1a1a1a';
+      ctx.beginPath();
+      ctx.moveTo(x+r,y);
+      ctx.lineTo(x+bw-r,y); ctx.arcTo(x+bw,y,x+bw,y+r,r);
+      ctx.lineTo(x+bw,y+bh-r); ctx.arcTo(x+bw,y+bh,x+bw-r,y+bh,r);
+      ctx.lineTo(x+r,y+bh); ctx.arcTo(x,y+bh,x,y+bh-r,r);
+      ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r);
+      ctx.closePath(); ctx.fill();
+    }
+  };
+}
+
+// Q TYPE 15: 点击图中最接近正中心的那个点
+function makeQuestion_centerDot(){
+  const N=9;
+  let cells=[], correctIdx=rnd(0,N-1);
+  for(let i=0;i<N;i++){
+    // correct: dot near center; others: off-center
+    if(i===correctIdx){
+      cells.push({dx:rnd(-5,5), dy:rnd(-5,5)});
+    } else {
+      let dx, dy;
+      do { dx=rnd(-38,38); dy=rnd(-38,38); } while(Math.abs(dx)<12&&Math.abs(dy)<12);
+      cells.push({dx,dy});
+    }
+  }
+  return {
+    type:'grid_single',
+    title:'找出圆点最接近格子中心的那个',
+    sub:'细心观察偏移量',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#eee'; ctx.fillRect(0,0,w,h);
+      // 十字辅助线
+      ctx.strokeStyle='#ddd'; ctx.lineWidth=0.8;
+      ctx.beginPath(); ctx.moveTo(w/2,0); ctx.lineTo(w/2,h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,h/2); ctx.lineTo(w,h/2); ctx.stroke();
+      ctx.fillStyle='#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(w/2+data.dx, h/2+data.dy, 5,0,Math.PI*2);
+      ctx.fill();
+    }
+  };
+}
+
+// Q TYPE 16: 找最接近水平的线
+function makeQuestion_horizontal(){
+  const N=9, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    let angle = i===correctIdx ? rnd(-3,3) : rnd(15,80)*(Math.random()>0.5?1:-1);
+    cells.push({angle});
+  }
+  return {
+    type:'grid_single',
+    title:'找出最接近水平的线段',
+    sub:'只选一个',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      let cx=w/2,cy=h/2,hl=w*0.38;
+      let rad=data.angle*Math.PI/180;
+      ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx-hl*Math.cos(rad), cy-hl*Math.sin(rad));
+      ctx.lineTo(cx+hl*Math.cos(rad), cy+hl*Math.sin(rad));
+      ctx.stroke();
+    }
+  };
+}
+
+// Q TYPE 17: 哪幅图里的圆均匀分布
+function makeQuestion_uniform(){
+  const N=6, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    cells.push({uniform: i===correctIdx});
+  }
+  return {
+    type:'grid_single',
+    title:'找出点分布最均匀的格子',
+    sub:'均匀 = 无明显聚集',
+    cells, correct:correctIdx, gridCols:3,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle='#f5f5f5'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#333';
+      if(data.uniform){
+        // Poisson-like grid with small jitter
+        let step=w/4;
+        for(let gx=0.5;gx<4;gx++){
+          for(let gy=0.5;gy<4;gy++){
+            ctx.beginPath();
+            ctx.arc(gx*step+(Math.random()-0.5)*step*0.5, gy*step+(Math.random()-0.5)*step*0.5, 2.2,0,Math.PI*2);
+            ctx.fill();
+          }
+        }
+      } else {
+        // Clustered
+        let clusters=rnd(2,3);
+        for(let c=0;c<clusters;c++){
+          let ox=rnd(15,w-15), oy=rnd(15,h-15);
+          for(let d=0;d<rnd(5,9);d++){
+            ctx.beginPath();
+            ctx.arc(ox+rnd(-12,12),oy+rnd(-12,12),2.2,0,Math.PI*2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+  };
+}
+
+// Q TYPE 18: 点击所有朝右的箭头
+function makeQuestion_arrows(){
+  const N=9;
+  let cells=[], correctIdxs=[];
+  let dirs=['right','left','up','down','upright','upleft'];
+  let rightCount=rnd(2,4);
+  let positions=shuffle([...Array(N).keys()]);
+  for(let i=0;i<N;i++) cells.push({dir:dirs.filter(d=>d!=='right')[rnd(0,dirs.length-2)]});
+  for(let i=0;i<rightCount;i++){
+    cells[positions[i]].dir='right';
+    correctIdxs.push(positions[i]);
+  }
+  return {
+    type:'grid_multi',
+    title:'选出所有朝右的箭头',
+    sub:`共 ${rightCount} 个，全选才算对`,
+    cells, correctIdxs,
+    drawCell:(ctx,w,h,data)=>{
+      let cx=w/2,cy=h/2,r=Math.min(w,h)*0.3;
+      ctx.fillStyle='#1a1a1a';
+      let angleMap={right:0,left:Math.PI,up:-Math.PI/2,down:Math.PI/2,upright:-Math.PI/4,upleft:-Math.PI*3/4};
+      let a=angleMap[data.dir];
+      drawArrow(ctx,cx,cy,r,a);
+    }
+  };
+}
+
+function drawArrow(ctx,cx,cy,r,angle){
+  ctx.save();
+  ctx.translate(cx,cy); ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(r,0);
+  ctx.lineTo(r*0.2,-r*0.32);
+  ctx.lineTo(r*0.2,-r*0.12);
+  ctx.lineTo(-r,-r*0.12);
+  ctx.lineTo(-r,r*0.12);
+  ctx.lineTo(r*0.2,r*0.12);
+  ctx.lineTo(r*0.2,r*0.32);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// Q TYPE 19: 找出最暗的格子
+function makeQuestion_darkest(){
+  const N=9, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    let l = i===correctIdx ? rnd(3,18) : rnd(40,85);
+    let h=rnd(0,360),s=rnd(5,40);
+    cells.push({fill:`hsl(${h},${s}%,${l}%)`});
+  }
+  return {
+    type:'grid_single',
+    title:'找出最暗的色块',
+    sub:'只选一个',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.fillStyle=data.fill;
+      ctx.fillRect(0,0,w,h);
+    }
+  };
+}
+
+// Q TYPE 20: 找出圆形最接近正圆的格子
+function makeQuestion_perfect_circle(){
+  const N=9, correctIdx=rnd(0,N-1);
+  let cells=[];
+  for(let i=0;i<N;i++){
+    let rx, ry;
+    if(i===correctIdx){
+      rx=28; ry=rnd(26,30);
+    } else {
+      rx=rnd(12,28);
+      let stretch=rnd(15,55);
+      ry=rx+stretch*(Math.random()>0.5?1:-1);
+      if(ry<8) ry=8; if(ry>42) ry=42;
+    }
+    let angle=rnd(0,180);
+    cells.push({rx,ry,angle});
+  }
+  return {
+    type:'grid_single',
+    title:'找出最接近正圆的椭圆',
+    sub:'椭圆的角度会干扰判断',
+    cells, correct:correctIdx,
+    drawCell:(ctx,w,h,data)=>{
+      ctx.save();
+      ctx.translate(w/2,h/2);
+      ctx.rotate(data.angle*Math.PI/180);
+      ctx.fillStyle='#1a1a1a';
+      ctx.beginPath();
+      ctx.ellipse(0,0,data.rx,data.ry,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+}
+
+// ─── 题目池 ───────────────────────────────────────────
+const GENERATORS=[
+  makeQuestion_brightest, makeQuestion_matchColor,
+  makeQuestion_oddShape,  makeQuestion_selectShape,
+  makeQuestion_rotation,  makeQuestion_longestLine,
+  makeQuestion_symmetry,  makeQuestion_texture,
+  makeQuestion_density,   makeQuestion_holes,
+  makeQuestion_area,      makeQuestion_rounded,
+  makeQuestion_centerDot, makeQuestion_horizontal,
+  makeQuestion_uniform,   makeQuestion_arrows,
+  makeQuestion_darkest,   makeQuestion_perfect_circle,
+  makeQuestion_overlapSlider,
+];
+
+// ─── 状态 ─────────────────────────────────────────────
+let questions=[], current=0, answers=[], score=0, timeLeft=300, timerInt;
+
+function buildQuestions(){
+  let gens=shuffle(GENERATORS).slice(0,20);
+  return gens.map(g=>g());
+}
+
+// ─── 渲染 ─────────────────────────────────────────────
+function renderSteps(){
+  let html='';
+  for(let i=0;i<questions.length;i++){
+    let cls='step-dot'+(i<current?' done':i===current?' active':'');
+    html+=`<div class="${cls}"></div>`;
+  }
+  document.getElementById('step-track').innerHTML=html;
+  document.getElementById('q-area').querySelector?.('.q-label')?.remove;
+}
+
+function renderQ(){
+  const q=questions[current];
+  let html=`<div class="q-label">题 ${current+1} / ${questions.length}</div>
+            <div class="q-title">${q.title}</div>
+            <div class="q-sub">${q.sub}</div>`;
+
+  if(q.type==='grid_single'||q.type==='grid_multi'){
+    let cols=q.gridCols||4;
+    let gridClass=cols===3?'img-grid g3':'img-grid';
+    if(q.hasTarget){
+      html+=`<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div style="font-size:11px;color:#aaa;margin-bottom:4px">目标色</div>
+          <div style="width:56px;height:56px;border-radius:3px;background:${q.targetColor};border:1px solid #ddd"></div>
+        </div>
+        <div style="flex:1"><div class="${gridClass}" id="img-grid"></div></div>
+      </div>`;
+    } else {
+      html+=`<div class="${gridClass}" id="img-grid"></div>`;
+    }
+  } else if(q.type==='slider_visual'){
+    html+=`<canvas id="overlap-canvas" width="420" height="150" style="width:100%;border:1px solid #ddd;border-radius:3px;background:#fafafa"></canvas>
+           <div class="slider-outer"><input type="range" min="0" max="100" value="50" id="overlap-slider" oninput="renderOverlap(this.value)"></div>`;
+  } else if(q.type==='shadow_drag'){
+    html+=`<canvas id="shadow-canvas" width="420" height="180" style="width:100%;border:1px solid #ddd;border-radius:3px;background:#fafafa;cursor:grab"></canvas>
+           <div style="font-size:11px;color:#aaa;margin-top:6px">用鼠标拖动右侧图形</div>`;
+  }
+
+  document.getElementById('q-area').innerHTML=html;
+  document.getElementById('err-msg').textContent='';
+
+  if(q.type==='grid_single'||q.type==='grid_multi'){
+    let grid=document.getElementById('img-grid');
+    q.cells.forEach((cell,i)=>{
+      let div=document.createElement('div');
+      div.className='grid-cell';
+      div.id='cell-'+i;
+      let c=document.createElement('canvas');
+      // size
+      div.appendChild(c); grid.appendChild(div);
+
+      // draw after layout
+      requestAnimationFrame(()=>{
+        let sz=div.offsetWidth;
+        c.width=sz; c.height=sz;
+        let ctx=c.getContext('2d');
+        q.drawCell(ctx,sz,sz,cell);
+      });
+
+      div.onclick=()=>cellClick(i);
+    });
+    // restore selection
+    if(answers[current]){
+      let sel=answers[current];
+      if(sel instanceof Set) sel.forEach(i=>document.getElementById('cell-'+i)?.classList.add('selected'));
+      else document.getElementById('cell-'+sel)?.classList.add('selected');
+    }
+  } else if(q.type==='slider_visual'){
+    renderOverlap(50);
+    if(answers[current]!==undefined) {
+      document.getElementById('overlap-slider').value=answers[current];
+      renderOverlap(answers[current]);
+    }
+  } else if(q.type==='shadow_drag'){
+    initShadowDrag();
+    if(answers[current]!==undefined) shadowDragX=answers[current];
+    renderShadow();
+  }
+  renderSteps();
+}
+
+// ─── 格子点击 ─────────────────────────────────────────
+function cellClick(i){
+  const q=questions[current];
+  if(q.type==='grid_single'){
+    answers[current]=i;
+    document.querySelectorAll('.grid-cell').forEach((c,idx)=>c.classList.toggle('selected',idx===i));
+  } else {
+    if(!(answers[current] instanceof Set)) answers[current]=new Set();
+    let s=answers[current];
+    if(s.has(i)) s.delete(i); else s.add(i);
+    document.getElementById('cell-'+i).classList.toggle('selected',s.has(i));
+  }
+  document.getElementById('err-msg').textContent='';
+}
+
+// ─── 滑块重叠 ─────────────────────────────────────────
+function renderOverlap(val){
+  answers[current]=parseInt(val);
+  const canvas=document.getElementById('overlap-canvas');
+  if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  let r=50, cx1=W*0.3, cy=H/2;
+  let maxShift=r*1.8;
+  let shift=maxShift*(1-val/100);
+  let cx2=cx1+r*0.1+shift;
+  // circle 1
+  ctx.globalAlpha=0.6; ctx.fillStyle='#555';
+  ctx.beginPath(); ctx.arc(cx1,cy,r,0,Math.PI*2); ctx.fill();
+  // circle 2
+  ctx.globalAlpha=0.6; ctx.fillStyle='#1a1a1a';
+  ctx.beginPath(); ctx.arc(cx2,cy,r,0,Math.PI*2); ctx.fill();
+  ctx.globalAlpha=1;
+  // label
+  ctx.fillStyle='#aaa'; ctx.font='11px Helvetica Neue';
+  ctx.textAlign='center';
+  ctx.fillText(`当前约 ${Math.round(val)}%`,W/2,H-8);
+}
+
+// ─── 阴影拖动 ─────────────────────────────────────────
+let shadowDragX=100, shadowDragging=false, shadowTarget={x:60,y:60};
+let shadowShape='circle';
+
+function initShadowDrag(){
+  shadowShape=['circle','square','triangle'][rnd(0,2)];
+  shadowTarget={x:rnd(30,130), y:rnd(20,80)};
+  shadowDragX=rnd(250,360);
+  const canvas=document.getElementById('shadow-canvas');
+  if(!canvas) return;
+  canvas.onmousedown=(e)=>{ shadowDragging=true; };
+  canvas.onmouseup=()=>{ shadowDragging=false; answers[current]=shadowDragX; };
+  canvas.onmousemove=(e)=>{
+    if(!shadowDragging) return;
+    let rect=canvas.getBoundingClientRect();
+    let scaleX=canvas.width/rect.width;
+    shadowDragX=Math.max(180,Math.min(380,(e.clientX-rect.left)*scaleX));
+    renderShadow();
+  };
+  canvas.ontouchstart=(e)=>{ shadowDragging=true; e.preventDefault(); };
+  canvas.ontouchend=()=>{ shadowDragging=false; answers[current]=shadowDragX; };
+  canvas.ontouchmove=(e)=>{
+    if(!shadowDragging) return;
+    let rect=canvas.getBoundingClientRect();
+    let scaleX=canvas.width/rect.width;
+    shadowDragX=Math.max(180,Math.min(380,(e.touches[0].clientX-rect.left)*scaleX));
+    renderShadow(); e.preventDefault();
+  };
+}
+
+function renderShadow(){
+  const canvas=document.getElementById('shadow-canvas');
+  if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  // divider
+  ctx.strokeStyle='#e0e0e0'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke();
+  ctx.setLineDash([]);
+  // labels
+  ctx.fillStyle='#bbb'; ctx.font='10px Helvetica Neue'; ctx.textAlign='center';
+  ctx.fillText('原图',W*0.25,16); ctx.fillText('拖动对齐',W*0.75,16);
+  // target shape (left side)
+  let r=30, tx=shadowTarget.x+30, ty=shadowTarget.y+30;
+  ctx.fillStyle='#1a1a1a'; ctx.save();
+  drawShape(ctx,tx,ty,r,shadowShape); ctx.restore();
+  // draggable shadow (right side), offset by W/2
+  let dx=shadowDragX, dy=ty;
+  ctx.fillStyle='rgba(0,0,0,0.25)';
+  ctx.save();
+  // check proximity
+  let dist=Math.sqrt((dx-tx-W/2)*(dx-tx-W/2));
+  if(dist<15){ ctx.fillStyle='rgba(0,0,0,0.85)'; }
+  drawShape(ctx,dx,dy,r,shadowShape);
+  ctx.restore();
+  // hint line
+  ctx.strokeStyle='#eee'; ctx.lineWidth=0.8;
+  ctx.beginPath(); ctx.moveTo(tx+W/2,0); ctx.lineTo(tx+W/2,H); ctx.stroke();
+}
+
+// ─── 判题 ─────────────────────────────────────────────
+function checkAnswer(){
+  const q=questions[current];
+  const a=answers[current];
+  if(q.type==='grid_single'||q.type==='grid_multi'||q.type==='color') {
+    if(a===undefined||a===null) return {ok:false, msg:'请先选择一个格子'};
+  }
+  switch(q.type){
+    case 'grid_single': return {ok: a===q.correct, msg:''};
+    case 'grid_multi':{
+      if(!(a instanceof Set)||a.size===0) return {ok:false, msg:'请选择所有符合条件的格子'};
+      let correct=new Set(q.correctIdxs);
+      let ok=a.size===correct.size && [...a].every(v=>correct.has(v));
+      return {ok, msg:''};
+    }
+    case 'slider_visual':{
+      if(a===undefined) return {ok:false,msg:'请调整滑块'};
+      let ok=Math.abs(a-q.targetOverlap)<=q.tolerance;
+      return {ok, msg:''};
+    }
+    case 'shadow_drag':{
+      if(a===undefined) return {ok:false,msg:'请拖动阴影图对齐'};
+      const canvas=document.getElementById('shadow-canvas');
+      let W=canvas?canvas.width:420;
+      let tx=shadowTarget.x+30+W/2;
+      let ok=Math.abs(a-tx)<=q.tolerance;
+      return {ok,msg:''};
+    }
+    default: return {ok:false,msg:''};
+  }
+}
+
+// ─── 导航 ─────────────────────────────────────────────
+function confirmStep(){
+  let res=checkAnswer();
+  if(!res.ok && res.msg){ document.getElementById('err-msg').textContent=res.msg; return; }
+  if(res.ok) score++;
+  current++;
+  if(current>=questions.length){ finish(); return; }
+  renderQ();
+}
+
+function skipQ(){
+  current++;
+  if(current>=questions.length){ finish(); return; }
+  renderQ();
+}
+
+// ─── 计时 ─────────────────────────────────────────────
+function startTimer(){
+  clearInterval(timerInt);
+  timerInt=setInterval(()=>{
+    timeLeft--;
+    let m=String(Math.floor(timeLeft/60)).padStart(2,'0');
+    let s=String(timeLeft%60).padStart(2,'0');
+    let el=document.getElementById('timer-display');
+    el.textContent=`${m}:${s}`;
+    if(timeLeft<=30) el.style.color='#c0392b';
+    if(timeLeft<=0){ clearInterval(timerInt); finish(); }
+  },1000);
+}
+
+// ─── 结果 ─────────────────────────────────────────────
+function finish(){
+  clearInterval(timerInt);
+  let pass=score>=15;
+  document.getElementById('r-icon').textContent=pass?'✓':'✗';
+  document.getElementById('r-icon').style.color=pass?'#27ae60':'#c0392b';
+  document.getElementById('r-title').textContent=pass?'验证通过':'验证失败';
+  document.getElementById('r-title').style.color=pass?'#27ae60':'#c0392b';
+  document.getElementById('r-score').innerHTML=`${score} <span>/ 20</span>`;
+  document.getElementById('r-sub').textContent=pass?`答对 ${score} 题，人类确认 ✓`:`答对 ${score} 题，需要至少 15 题，请重试`;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function restart(){
+  document.getElementById('overlay').classList.remove('show');
+  init();
+}
+
+// ─── 初始化 ───────────────────────────────────────────
+function init(){
+  questions=buildQuestions();
+  current=0; answers=new Array(questions.length).fill(undefined); score=0;
+  timeLeft=300;
+  document.getElementById('timer-display').style.color='';
+  renderQ();
+  startTimer();
+}
+
+init();
+</script>
+</body>
+</html>
